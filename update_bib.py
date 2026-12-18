@@ -358,8 +358,13 @@ def main():
         final = [e for e in entries if is_final(e)]
         not_final = [e.key for e in entries if not is_final(e)
                      and (not args.approve or e.key in args.approve)]
-        n = approve(final, [k for k in args.approve if k not in not_final],
-                    checked) if args.approve else approve(final, None, checked)
+        if args.approve:
+            # if none of the given keys is final, approve nothing (an empty
+            # list would mean "all" to approve())
+            keys = [k for k in args.approve if k not in not_final]
+            n = approve(final, keys, checked) if keys else 0
+        else:
+            n = approve(final, None, checked)
         save_state(state, state_file)
         print('%d entries approved in "%s".' % (n, state_file))
         if not_final:
@@ -429,7 +434,8 @@ def main():
             elif candidates:
                 to_review.append((entry, candidates[0]))
             elif aid in s2 and s2[aid]['venue'] and \
-                    not re.search(r'arxiv|rxiv|ssrn|preprint',
+                    not re.search(r'arxiv|rxiv|ssrn|preprint|'
+                                  r'social science research network',
                                   s2[aid]['venue'], re.I):
                 manual.append((entry, 'Semantic Scholar: %s (%s)'
                                % (s2[aid]['venue'], s2[aid]['year'])))
