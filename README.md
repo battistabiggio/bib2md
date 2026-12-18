@@ -109,6 +109,14 @@ find records not linked to your profile.
 python check_iris.py -i biblio.bib -a rp01234 -o missing.md
 ```
 
+An entry is considered archived when its DOI is found in IRIS, or when its
+title is at least 90% similar to that of an IRIS record (`--min-sim`). Entries
+whose best match is weaker, but above 75% (`--review-sim`), are listed
+separately as possible matches to check by hand. An IRIS record already
+matched to another entry is never suggested as a possible match: e.g. a
+journal survey is reported as missing, rather than as a possible match of the
+conference paper on the same topic that is already in IRIS.
+
 Besides printing the list, it writes an HTML version, `biblio.missing-iris.html`
 (change it with `--html`), grouped by type and with a checkbox per entry to
 tick off the papers as you upload them.
