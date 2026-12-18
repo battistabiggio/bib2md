@@ -224,6 +224,16 @@ def main():
         else:
             missing.append(entry)
     print('\r' + ' ' * 60 + '\r', end='', file=sys.stderr)
+    # an IRIS record already matched to another entry is not a possible
+    # match (e.g. the conference paper a journal survey builds upon)
+    taken = {}
+    for key, handle in found.items():
+        taken.setdefault(handle, set()).add(key)
+    for item in list(possible):
+        entry, _, rec = item
+        if taken.get(rec.get('handle'), set()) - {entry.key}:
+            possible.remove(item)
+            missing.append(entry)
     save_state(state, state_file)
 
     def year(e):
