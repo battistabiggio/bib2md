@@ -83,11 +83,22 @@ def record_dois(http, base, handle):
             if re.match(r'(https?://(dx\.)?doi\.org/)?10\.', i.strip())}
 
 
+def numbers_differ(a, b):
+    """True if both titles contain numbers and neither set of numbers includes
+    the other, e.g. two editions of the same workshop ('... Workshop 2019' and
+    '... Workshop (DLS 2020)'): such titles are almost identical, but they are
+    not the same publication."""
+    na, nb = (set(re.findall(r'\d+', norm_title(t))) for t in (a, b))
+    return bool(na and nb) and not (na <= nb or nb <= na)
+
+
 def best_match(entry, records):
     """(similarity, record) of the IRIS record whose title is closest."""
     best = (0.0, None)
     title = norm_title(entry.get('title'))
     for rec in records:
+        if numbers_differ(entry.get('title'), rec['title']):
+            continue
         sim = title_similarity(entry.get('title'), rec['title'])
         # one title extends the other (e.g. a subtitle added / removed)
         other = norm_title(rec['title'])
@@ -208,6 +219,10 @@ def main():
             checked[entry.key] = entry.fingerprint()
             found[entry.key] = rec['handle']
             continue
+        # not matched anymore (the IRIS record was removed, or it had been
+        # matched by mistake): forget the match recorded by a previous run
+        if found.pop(entry.key, None) is not None:
+            checked.pop(entry.key, None)
         if not args.no_global_search:
             print('\rSearching unmatched titles in IRIS (%d/%d)'
                   % (i, len(entries)), end='', file=sys.stderr, flush=True)

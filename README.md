@@ -115,7 +115,12 @@ whose best match is weaker, but above 75% (`--review-sim`), are listed
 separately as possible matches to check by hand. An IRIS record already
 matched to another entry is never suggested as a possible match: e.g. a
 journal survey is reported as missing, rather than as a possible match of the
-conference paper on the same topic that is already in IRIS.
+conference paper on the same topic that is already in IRIS. Titles that both
+contain numbers, but different ones, are never matched: the proceedings of
+the 2020 edition of a workshop are not those of its 2019 edition, however
+similar the titles. An entry found by a previous run is checked again by a
+full run (without `--incremental`), and reported as missing if its IRIS record
+is not there anymore.
 
 Besides printing the list, it writes an HTML version, `biblio.missing-iris.html`
 (change it with `--html`), grouped by type and with a checkbox per entry to
