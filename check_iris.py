@@ -187,6 +187,12 @@ def main():
     checked = state.setdefault('checked', {})
     found = state.setdefault('found', {})
     doi_cache = state.setdefault('dois', {})
+    # forget the entries that are not in the file anymore (removed, or their
+    # key was changed): they would keep their IRIS record for themselves
+    keys = {e.key for _, _, e in spans}
+    for known in (checked, found):
+        for key in [k for k in known if k not in keys]:
+            del known[key]
     if args.approve is not None:
         n = approve(entries, args.approve, checked)
         save_state(state, state_file)
