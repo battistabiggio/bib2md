@@ -92,11 +92,17 @@ def numbers_differ(a, b):
     return bool(na and nb) and not (na <= nb or nb <= na)
 
 
-def best_match(entry, records):
-    """(similarity, record) of the IRIS record whose title is closest."""
-    best = (0.0, None)
+def best_match(entry, records, taken=()):
+    """(similarity, record) of the IRIS record whose title is closest, among
+    those whose handle is not in `taken` (the records already matched to
+    another entry). Between equally similar titles, a record of the same year
+    as the entry is preferred."""
+    best = (0.0, False, None)
     title = norm_title(entry.get('title'))
+    year = entry.get('year').strip()
     for rec in records:
+        if rec.get('handle') in taken:
+            continue
         if numbers_differ(entry.get('title'), rec['title']):
             continue
         sim = title_similarity(entry.get('title'), rec['title'])
@@ -105,9 +111,10 @@ def best_match(entry, records):
         short, full = sorted((title, other), key=len)
         if len(short) >= 25 and full.startswith(short):
             sim = max(sim, 0.99)
-        if sim > best[0]:
-            best = (sim, rec)
-    return best
+        same_year = bool(year) and rec.get('year') == year
+        if (sim, same_year) > best[:2]:
+            best = (sim, same_year, rec)
+    return best[0], best[2]
 
 
 def describe(entry):
@@ -209,13 +216,27 @@ def main():
                 doi_index[doi] = rec
         print(file=sys.stderr)
 
+    # an IRIS record is matched to one entry only: two entries with the same
+    # title (e.g. a workshop paper and the book chapter it became) need two
+    # records. `claimed` has the handles in use: those of the entries not
+    # checked in this run, and then those matched here
+    keys = {e.key for e in entries}
+    claimed = {h: k for k, h in found.items() if k not in keys}
+    by_doi = {}
+    for entry in entries:  # DOI matches first: they are the most reliable
+        rec = doi_index.get(normalize_doi(entry.get('doi')))
+        if rec is not None and rec['handle'] not in claimed:
+            claimed[rec['handle']] = entry.key
+            by_doi[entry.key] = rec
+
     missing, possible, unlinked = [], [], []
     for i, entry in enumerate(entries, 1):
-        doi = normalize_doi(entry.get('doi'))
-        sim, rec = best_match(entry, records)
-        if doi and doi in doi_index:
-            sim, rec = 1.0, doi_index[doi]
+        if entry.key in by_doi:
+            sim, rec = 1.0, by_doi[entry.key]
+        else:
+            sim, rec = best_match(entry, records, claimed)
         if sim >= args.min_sim:
+            claimed[rec['handle']] = entry.key
             checked[entry.key] = entry.fingerprint()
             found[entry.key] = rec['handle']
             continue
@@ -228,7 +249,7 @@ def main():
                   % (i, len(entries)), end='', file=sys.stderr, flush=True)
             words = norm_title(entry.get('title')).split()[:12]
             hits = search(http, args.base_url, rpp=10, query=' '.join(words))
-            g_sim, g_rec = best_match(entry, hits[:10])
+            g_sim, g_rec = best_match(entry, hits[:10], claimed)
             if g_sim >= args.min_sim:
                 unlinked.append((entry, g_sim, g_rec))
                 continue
